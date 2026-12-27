@@ -1,0 +1,11 @@
+.DS_Store
+*.app/
+.build/
+DerivedData/
+*.yaml
+*.userdb/
+*.bin
+*.log
+*.zip
+custom_phrase.txt
+Backups*/
