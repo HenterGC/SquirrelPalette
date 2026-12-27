@@ -24,8 +24,10 @@ let soundGroups:[(String,[Pair])] = [
 let sounds = soundGroups.flatMap{$0.1}
 let presets = ["ascii_mode","ascii_punct","traditionalization","emoji","full_shape","search_single_char"]
 let triggers = [("日期","date_translator/date"),("时间","date_translator/time"),("星期","date_translator/week"),("中文日期","date_translator/datezh"),("英文日期","date_translator/dateen"),("日期和时间","date_translator/datetime"),("时间戳","date_translator/timestamp"),("农历","lunar"),("UUID","uuid")]
-let iceRoots:Set<String> = ["key_binder","fuzzy","long_word_filter","reduce_english_filter","date_translator","translator","melt_eng","cn_en","custom_phrase","traditionalize","switches","lunar","uuid","speller"]
+let iceRoots:Set<String> = ["grammar","calculator","recognizer","extra","profile","key_binder","fuzzy","long_word_filter","reduce_english_filter","date_translator","translator","melt_eng","cn_en","custom_phrase","traditionalize","switches","lunar","uuid","speller"]
 func fileFor(_ key:String)->String {
+    if key.hasPrefix("layout/"){return inputFile}
+    if key.hasPrefix("table/"){return iceDictionary}
     if key == phraseKey {return phrases}
     if key.hasPrefix("key_binder/") || key == pageKey || key.hasPrefix("ascii_composer/") || key.hasPrefix("switcher/") {return inputFile}
     if iceRoots.contains(String(key.prefix(while:{$0 != "/"}))) {return ice}
@@ -33,8 +35,9 @@ func fileFor(_ key:String)->String {
 }
 func fuzzySection(_ edits:Fields)->String {
     let active = sounds.filter{edits[$0.key]=="true"}
-    if active.isEmpty{return ""}
-    return "  speller/algebra/+:\n"+active.flatMap{$0.rules}.map{"    - '"+$0+"'\n"}.joined()
+    let extra = correctionGroups.filter{edits["extra/"+$0.0]=="true"}.flatMap{$0.2}
+    if active.isEmpty && extra.isEmpty{return ""}
+    return "  speller/algebra/+:\n"+(active.flatMap{$0.rules}+extra).map{"    - '"+$0+"'\n"}.joined()
 }
 func iceScalars(_ text:String)throws->Fields {
     var f = scalars(text).filter{fileFor($0.key)==ice}

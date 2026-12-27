@@ -75,7 +75,10 @@ func encodeColor(_ color:Color)->String {
             task.executableURL = URL(fileURLWithPath:path)
             task.arguments = ["--reload"]
             let after = try store.read()
-            let targets = configFiles.filter{before[$0] != after[$0] && $0 != phrases}.map{store.dir.appendingPathComponent("build/"+($0 == ice ? "rime_ice.schema.yaml":$0.replacingOccurrences(of:".custom",with:"")))}
+            let targets = configFiles.filter{before[$0] != after[$0] && $0 != phrases}.map { file in
+                let compiled = file == iceDictionary ? "rime_ice.table.bin" : file == ice ? "rime_ice.schema.yaml" : file.replacingOccurrences(of:".custom",with:"")
+                return store.dir.appendingPathComponent("build/"+compiled)
+            }
             try task.run()
             Task {
                 func rebuilt() -> Bool {
@@ -84,7 +87,7 @@ func encodeColor(_ color:Color)->String {
                         return modified >= start
                     }
                 }
-                for attempt in 0..<50 {
+                for attempt in 0..<180 {
                     try? await Task.sleep(for:.milliseconds(500))
                     if attempt >= 3 && (targets.isEmpty || rebuilt()) {break}
                 }
@@ -93,7 +96,8 @@ func encodeColor(_ color:Color)->String {
                 busy = false
                 if ready {
                     let checks = restore ? store.edits : pending
-                    let match = checks.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
+                    let resetOK = restore || correctionGroups.allSatisfy{requested["extra/"+$0.0] == store.compiled["extra/"+$0.0]}
+                    let match = resetOK && checks.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
                     if after[phrases] != before[phrases] && (targets.isEmpty || (match && verified)) {status="短语已保存，已请求重新部署";return}
                     status = match && verified ? (restore ? "已恢复上次设置" : "设置已应用，备份已保存") : "已保存，请在输入法菜单中重新部署后刷新"
                 }
@@ -175,7 +179,7 @@ struct Demo:View {
 }
 struct Panel:View {
     @StateObject var m = Model()
-    @State var tab = 8
+    @State var tab = 10
     @State var restoring = false
     func title(_ s:String)->some View { Text(s).font(.headline).foregroundStyle(.secondary).padding(.leading,3).padding(.top,6)}
     func slider(_ label:String,_ key:String,_ range:ClosedRange<Double>)->some View {
@@ -286,7 +290,7 @@ struct Panel:View {
             HStack(spacing:12){
                 Image(nsImage:NSImage(named:"Palette") ?? NSApplication.shared.applicationIconImage).resizable().frame(width:52,height:52)
                 VStack(alignment:.leading,spacing:4){
-                    Text("鼠须管设置 3").font(.system(size:22,weight:.semibold))
+                    Text("鼠须管设置 3.1").font(.system(size:22,weight:.semibold))
                     Text(m.schemeName+"  ·  "+m.name(m.theme)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -301,13 +305,13 @@ struct Panel:View {
             Divider()
             HStack(alignment:.top,spacing:18){
                 VStack(alignment:.leading,spacing:5){
-                    ForEach(categories.indices,id:\.self){i in
+                    ForEach([10,0,1,2,3,4,5,6,7,8,9],id:\.self){i in
                         Button {tab=i} label:{
                             HStack(spacing:9){
                                 Image(systemName:categories[i].1).frame(width:20).foregroundStyle(i == tab ? Color.white:teal)
                                 Text(categories[i].0).font(.system(size:14,weight:i==tab ? .semibold:.regular))
                                 Spacer(minLength:0)
-                            }.padding(.horizontal,10).frame(height:38)
+                            }.padding(.horizontal,10).frame(height:35)
                             .foregroundStyle(i==tab ? Color.white:Color.primary)
                             .background(i==tab ? teal:.clear,in:RoundedRectangle(cornerRadius:9))
                             .contentShape(Rectangle())
@@ -316,7 +320,7 @@ struct Panel:View {
                     Spacer(minLength:0)
                 }.frame(width:147)
                 Divider()
-                if tab==8 {Gallery(m:m)} else {
+                if tab==10 {IcePane(m:m)} else if tab==8 {Gallery(m:m)} else {
                 VStack(alignment:.leading,spacing:10){
                     Text(categories[tab].0).font(.system(size:19,weight:.semibold))
                     ScrollView {

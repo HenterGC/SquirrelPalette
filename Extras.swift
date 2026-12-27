@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-let categories = [("模糊拼音","waveform"),("输入模式","character.bubble"),("选词与联想","text.line.first.and.arrowtriangle.forward"),("按键习惯","keyboard"),("应用偏好","macwindow"),("快捷输入","clock"),("常用短语","quote.bubble"),("候选外观","textformat.size"),("主题配色","paintpalette"),("备份与恢复","clock.arrow.circlepath")]
+let categories = [("模糊拼音","waveform"),("输入模式","character.bubble"),("选词与联想","text.line.first.and.arrowtriangle.forward"),("按键习惯","keyboard"),("应用偏好","macwindow"),("快捷输入","clock"),("常用短语","quote.bubble"),("候选外观","textformat.size"),("主题配色","paintpalette"),("备份与恢复","clock.arrow.circlepath"),("雾凇拼音","snowflake")]
 let appList = [("终端","com.apple.Terminal"),("VS Code","com.microsoft.VSCode"),("Xcode","com.apple.dt.Xcode"),("Safari","com.apple.Safari"),("备忘录","com.apple.Notes"),("微信","com.tencent.xinWeChat"),("Spotlight","com.apple.Spotlight")]
 extension Model {
     func fuzzyOn(_ pair:Pair)->Bool {draft[pair.key]=="true"}
