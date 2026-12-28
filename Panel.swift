@@ -184,6 +184,7 @@ struct Demo:View {
 }
 struct Panel:View {
     @StateObject var m = Model()
+    @StateObject var assistant=SetupState()
     @State var tab = 12
     @State var restoring = false
     func title(_ s:String)->some View { Text(s).font(.headline).foregroundStyle(.secondary).padding(.leading,3).padding(.top,6)}
@@ -295,10 +296,13 @@ struct Panel:View {
             HStack(spacing:12){
                 Image(nsImage:NSImage(named:"Palette") ?? NSApplication.shared.applicationIconImage).resizable().frame(width:52,height:52)
                 VStack(alignment:.leading,spacing:4){
-                    Text("鼠须管设置 5.1").font(.system(size:22,weight:.semibold))
-                    Text(m.ready ? m.schemeName+"  ·  "+m.name(m.theme) : "从安装引导开始").foregroundStyle(.secondary)
+                    Text("鼠须管设置 5.2").font(.system(size:22,weight:.semibold))
+                    Text(m.ready ? m.schemeName+"  ·  "+m.name(m.theme) : "从安装助手开始").foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button {assistant.showAssistant=true;tab=12} label:{
+                    Label(assistant.updates>0 ? "有更新 · "+String(assistant.updates):"安装助手",systemImage:"arrow.down.circle")
+                }.disabled(m.busy)
                 Button {m.refresh()} label:{Label("刷新",systemImage:"arrow.clockwise")}.disabled(m.busy || m.changed)
                 Menu {
                     Button("恢复上次设置…"){restoring = true}.disabled(m.store.last == nil || m.busy || m.changed || !m.ready)
@@ -325,7 +329,7 @@ struct Panel:View {
                     Spacer(minLength:0)
                 }.frame(width:147)
                 Divider()
-                if tab==12 || !m.ready {Studio(m:m)} else if tab==11 {ExtensionPane(m:m)} else if tab==10 {IcePane(m:m)} else if tab==8 {Gallery(m:m)} else {
+                if tab==12 || !m.ready {Studio(m:m,assistant:assistant)} else if tab==11 {ExtensionPane(m:m)} else if tab==10 {IcePane(m:m)} else if tab==8 {Gallery(m:m)} else {
                 VStack(alignment:.leading,spacing:10){
                     Text(categories[tab].0).font(.system(size:19,weight:.semibold))
                     ScrollView {
@@ -345,12 +349,13 @@ struct Panel:View {
             HStack(spacing:12){
                 if m.busy {ProgressView().controlSize(.small)}
                 else {Image(systemName:m.changed ? "pencil.circle.fill" : "checkmark.circle.fill").foregroundStyle(m.changed ? .orange : teal)}
-                Text(m.busy ? m.status : (m.changed ? "修改尚未应用，应用前会自动备份" : (m.ready ? m.status:"请完成安装引导后重新检查"))).lineLimit(1).foregroundStyle(.secondary)
+                Text(m.busy ? m.status : (m.changed ? "修改尚未应用，应用前会自动备份" : (m.ready ? m.status:"请完成安装助手后重新检查"))).lineLimit(1).foregroundStyle(.secondary)
                 Spacer()
                 Button("放弃修改"){m.discard()}.disabled(!m.changed || m.busy)
                 Button("应用"){m.save(restore:false)}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!m.changed || !m.ready || m.busy)
             }.controlSize(.large).padding(.horizontal,24).padding(.vertical,15)
         }
+        .onAppear{assistant.restoreNotice();assistant.check(m.store.dir,auto:true)}
         .frame(minWidth:975,idealWidth:1100,minHeight:655,idealHeight:765)
         .background(Color(nsColor:.windowBackgroundColor)).tint(teal)
         .alert("恢复上次设置？",isPresented:$restoring){

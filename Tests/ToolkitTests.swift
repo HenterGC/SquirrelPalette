@@ -18,6 +18,19 @@ import Foundation
         let removed=try updateIndex(added,encodedWords([]))
         precondition(added.contains("  - palette_words") && removed==index)
         precondition((try? updateIndex("bad",raw))==nil)
+        let patched=try installIceBlock("patch:\n  custom: true\n",model:true,prediction:true)
+        let again=try installIceBlock(patched,model:true,prediction:true)
+        precondition(patched==again && patched.contains("custom: true") && patched.contains("predictor"))
+        precondition((try? installIceBlock("patch:\n  grammar:\n    language: other\n",model:true,prediction:false))==nil)
+        let empty=root.appendingPathComponent("fresh")
+        var plan=try SetupPlan(dir:empty,stage:root.appendingPathComponent("staged"),archives:root.appendingPathComponent("backups"))
+        try plan.put(inputFile,"patch:\n")
+        _=try plan.commit()
+        var next=try SetupPlan(dir:empty,stage:root.appendingPathComponent("changed"),archives:root.appendingPathComponent("backups"))
+        try next.put(inputFile,"patch:\n  menu/page_size: 6\n")
+        let backup=try next.commit()!
+        let prior=try String(contentsOf:backup.appendingPathComponent(inputFile),encoding:.utf8)
+        precondition(prior=="patch:\n")
         let item=market[0]
         let pack=try convertPack(item,Data("算法\t50\n算法\t20\n#test\t2\n".utf8),"test")
         precondition(pack.count==1 && pack.duplicates==1 && pack.skipped==1)
@@ -45,6 +58,6 @@ import Foundation
         precondition((try? store.write(past))==nil)
         store.original=try store.read()
         precondition((try? store.previous(start))==nil)
-        print("PASS · packs, CSV, index, market, key bindings, history, external changes")
+        print("PASS · installer, backup, packs, CSV, index, market, key bindings, history, external changes")
     }
 }

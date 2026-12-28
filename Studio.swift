@@ -5,6 +5,7 @@ let profileKeys=[("输入语言","ascii_mode","英文","中文"),("标点","asci
 let appModes=[("编程",["true","true","false","false","false","false"]),("聊天",["false","false","false","true","false","true"]),("写作",["false","false","false","false","false","false"])]
 struct Studio:View {
     @ObservedObject var m:Model
+    @ObservedObject var assistant:SetupState
     @State var page=0
     @State var entries=[Entry]()
     @State var incoming=[Entry]()
@@ -20,7 +21,7 @@ struct Studio:View {
     @State var confirm=false
     @State var clean=false
     @State var repair=false
-    let tabs=["安装引导","在线词库","本地词库","输入法体检","应用场景","配置历史"]
+    let tabs=["安装助手","在线词库","本地词库","输入法体检","应用场景","配置历史"]
     func hint(_ s:String)->some View {Text(s).foregroundStyle(.secondary).font(.callout).fixedSize(horizontal:false,vertical:true).lineSpacing(3)}
     func group<V:View>(_ title:String,_ symbol:String,@ViewBuilder _ body:()->V)->some View{
         Card {VStack(alignment:.leading,spacing:10){
@@ -54,10 +55,10 @@ struct Studio:View {
                 VStack(alignment:.leading,spacing:12){
                     if !m.ready && page != 0 && page != 3 {
                         Text("配置尚未就绪，请完成安装后再使用。")
-                        Button("返回安装引导"){page=0}
+                        Button("返回安装助手"){page=0}
                     }else{
                         switch page {
-                        case 0:onboarding
+                        case 0:SetupView(m:m,assistant:assistant)
                         case 1:MarketView(m:m)
                         case 2:words
                         case 3:health
@@ -68,7 +69,8 @@ struct Studio:View {
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,10).padding(.bottom,15)
             }.id(page)
         }.frame(maxWidth:.infinity,alignment:.leading)
-        .onAppear{if m.ready && squirrelPath.contains(where:fm.isExecutableFile) {page=1};update()}
+        .onAppear{if !assistant.showAssistant && m.ready && clientPath() != nil {page=1};assistant.showAssistant=false;update()}
+        .onChange(of:assistant.showAssistant){_,open in if open {page=0;assistant.showAssistant=false}}
         .onChange(of:page){_,p in if p==2 {loadEntries()};if p==5 {review(dates.first)}}
         .onChange(of:m.status){_,_ in update()}
         .onChange(of:m.store.original){_,_ in update()}
@@ -86,36 +88,6 @@ struct Studio:View {
             Button("取消",role:.cancel){}
             Button("补齐"){do{try installAssets(m.store.edits,dir:m.store.dir);update();m.status="已检查扩展文件，请重新部署"}catch{m.error=error.localizedDescription}}
         }message:{Text("仅复制已启用功能缺少的面板脚本和预测库，不会覆盖同名文件。")}
-    }
-    func step<V:View>(_ i:Int,_ title:String,_ body:String,@ViewBuilder _ actions:()->V)->some View{
-        let ok=report.indices.contains(i) && report[i].ok
-        return group("\(i+1)   "+title+(ok ? "   ·   已检测到":""),ok ? "checkmark.circle.fill":"circle"){
-            hint(body)
-            HStack(spacing:16){actions()}
-        }
-    }
-    var onboarding:some View{
-        Group{
-            if m.ready {Label("当前配置可读取，已安装的步骤可以跳过。",systemImage:"checkmark.seal.fill")}
-            else{hint("鼠须管负责打字，雾凇提供拼音方案。这个面板负责调整它们。\n当前检查结果  "+m.status)}
-            step(0,"安装鼠须管","打开官网，选择 macOS 鼠须管并运行安装包。按安装器提示注销或重启。进入系统设置 → 键盘 → 输入法 → 编辑，点 ＋，在简体中文里添加鼠须管。切换到鼠须管并试打一次。"){
-                link("官方下载","https://rime.im/download/")
-                Button("打开键盘设置"){NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)}
-            }
-            step(1,"添加雾凇拼音","打开项目页，点 Code → Download ZIP 并解压。首次安装时，将包含 rime_ice.schema.yaml 的那一层中的文件和子目录放进配置目录，别套一层文件夹。已有配置请先完整备份，遇到同名文件先取消，按官方说明合并。"){
-                link("雾凇项目与说明","https://github.com/iDvel/rime-ice#安装")
-                Button("打开配置目录"){NSWorkspace.shared.open(m.store.dir)}.disabled(!fm.fileExists(atPath:m.store.dir.path))
-                Text("~/Library/Rime").textSelection(.enabled).foregroundStyle(.secondary)
-            }
-            step(2,"重新部署并验证","在菜单栏切到鼠须管，点输入法图标 → 重新部署。完成后按 F4 选择雾凇拼音，试打 nihao，再点右上角「重新检查」。"){
-                Button("查看体检结果"){page=3}
-                Button("浏览在线词库"){page=1}.disabled(!m.ready)
-            }
-            group("按需添加联想功能","sparkles"){
-                hint("先确保普通拼音能用。上屏后接词可在「扩展中心 → 下一词预测」开启，需鼠须管包含预测插件和面板自带的预测库。万象语法模型用于整句选词，如需使用，选与雾凇兼容的简体模型，解压后将 .gram 文件放在 ~/Library/Rime，按模型说明配置 grammar 并重新部署。在「雾凇拼音 → 语法模型」检查。")
-                link("万象模型发布页","https://github.com/amzxyz/RIME-LMDG/releases")
-            }
-        }
     }
     func loadEntries(){
         do{entries=try readWords(m.draft[wordKey] ?? "");message=""}
@@ -195,7 +167,7 @@ struct Studio:View {
                 if !m.ready {Text(m.status).foregroundStyle(.orange)}
             }
             HStack{
-                Button("查看安装引导"){page=0}
+                Button("查看安装助手"){page=0}
                 Button("补齐面板扩展文件…"){repair=true}.disabled(!m.ready || m.changed || (!needsFilter(m.store.edits) && !modules4.contains{m.store.edits["xI/off/"+$0.1]=="1"}))
                 Button("打开配置目录"){NSWorkspace.shared.open(m.store.dir)}.disabled(!fm.fileExists(atPath:m.store.dir.path))
             }
