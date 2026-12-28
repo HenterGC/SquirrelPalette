@@ -26,6 +26,8 @@ let presets = ["ascii_mode","ascii_punct","traditionalization","emoji","full_sha
 let triggers = [("日期","date_translator/date"),("时间","date_translator/time"),("星期","date_translator/week"),("中文日期","date_translator/datezh"),("英文日期","date_translator/dateen"),("日期和时间","date_translator/datetime"),("时间戳","date_translator/timestamp"),("农历","lunar"),("UUID","uuid")]
 let iceRoots:Set<String> = ["grammar","calculator","recognizer","extra","profile","key_binder","fuzzy","long_word_filter","reduce_english_filter","date_translator","translator","melt_eng","cn_en","custom_phrase","traditionalize","switches","lunar","uuid","speller"]
 func fileFor(_ key:String)->String {
+    if key.hasPrefix("xI/"){return ice}
+    if key.hasPrefix("xD/"){return inputFile}
     if key.hasPrefix("layout/"){return inputFile}
     if key.hasPrefix("table/"){return iceDictionary}
     if key == phraseKey {return phrases}

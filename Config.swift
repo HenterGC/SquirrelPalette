@@ -89,13 +89,19 @@ struct Store {
         for name in ["squirrel","default"] {
             let s = try String(contentsOf:dir.appendingPathComponent("build/"+name+".yaml"),encoding:.utf8)
             current.merge(scalars(s)){old,_ in old}
-            let (_,values) = try managed(files[name+".custom.yaml"] ?? "")
+            let (core,ext) = try separateExtension(files[name+".custom.yaml"] ?? "")
+            active.merge(ext){_,v in v}
+            let (_,values) = try managed(core)
             active.merge(values){_,new in new}
         }
         let schema = try String(contentsOf:dir.appendingPathComponent("build/rime_ice.schema.yaml"),encoding:.utf8)
         current.merge(try iceScalars(schema)){_,v in v}
         inspectIce(dir,files,schema,&current)
-        let (_,more) = try managed(files[ice] ?? "")
+        let (core,ext) = try separateExtension(files[ice] ?? "")
+        active.merge(ext){_,v in v}
+        let (_,more) = try managed(core)
+        current["live/predict"]=String(schema.contains("    - predictor\n") && schema.contains("    - predict_translator\n"))
+        current["live/filter"]=String(schema.contains("lua_filter@*palette_tools"))
         active.merge(more){_,v in v}
         active[phraseKey] = files[phrases] ?? ""
         original = files; compiled = current; edits = active
@@ -118,8 +124,8 @@ struct Store {
             let use:(String)->Bool = {fileFor($0)==name}
             let part = values.filter{use($0.key)}
             if part != edits.filter({use($0.key)}) {
-                var source = original[name] ?? ""
-                var rest = part
+                var source = try separateExtension(original[name] ?? "").0
+                var rest = part.filter{!extKey($0.key)}
                 if name == inputFile {
                     let changes=part.filter{$0.key.hasPrefix("layout/")}
                     if !changes.isEmpty {source=try editLayouts(source,changes,dir:dir)}
@@ -144,7 +150,7 @@ struct Store {
                         }
                     }
                 }
-                next[name] = try render(source,rest)
+                next[name] = try render(source,rest) + extensionBlock(part)
             }
         }
         return next

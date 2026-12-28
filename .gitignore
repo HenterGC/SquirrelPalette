@@ -9,3 +9,5 @@ DerivedData/
 *.zip
 custom_phrase.txt
 Backups*/
+predict.db
+predict.db.*

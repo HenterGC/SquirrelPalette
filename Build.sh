@@ -1,9 +1,10 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-app="${1:-鼠须管设置 3.app}/Contents"
+app="${1:-鼠须管设置 4.app}/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Info.plist "$app/"
-cp Credits.txt Catalog.json Palette.icns "$app/Resources/"
-swiftc -module-cache-path "${TMPDIR:-/tmp}/palette-modules" -target arm64-apple-macosx14.0 -parse-as-library IceSettings.swift IcePane.swift Library.swift Gallery.swift Config.swift Options.swift Extras.swift Panel.swift -o "$app/MacOS/Palette"
+if [ -f predict.db ]; then cp predict.db "$app/Resources/"; fi
+cp palette_pass.lua palette_tools.lua Credits.txt Catalog.json Palette.icns "$app/Resources/"
+swiftc -module-cache-path "${TMPDIR:-/tmp}/palette-modules" -target arm64-apple-macosx14.0 -parse-as-library Extensions.swift ExtensionPane.swift IceSettings.swift IcePane.swift Library.swift Gallery.swift Config.swift Options.swift Extras.swift Panel.swift -o "$app/MacOS/Palette"
 codesign --force --sign - "$app/.."
