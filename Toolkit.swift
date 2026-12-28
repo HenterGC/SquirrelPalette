@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 let wordFile="palette_words.dict.yaml", wordKey="#paletteWords"
-let extraFiles=[phrases,iceDictionary,wordFile]
+let extraFiles=[phrases,iceDictionary,wordFile]+networkFiles
 let wordHeader="# SquirrelPalette 5\n---\nname: palette_words\nversion: \"1.0\"\nsort: by_weight\n...\n"
 let packs=[
     ("计算机","cpu","哈希冲突 二分查找 前缀和 单调栈 拓扑排序 线段树 并查集 状态压缩 时间复杂度 空间复杂度 邻接表 滑动窗口 动态规划 双指针 快速幂 深度优先搜索"),
@@ -62,17 +62,6 @@ func updateIndex(_ raw:String,_ content:String)throws->String{
         rows.insert(ref+digest,at:rows.firstIndex(of:"...")!)
     }
     return rows.joined(separator:"\n")
-}
-
-let quiz=[("南","nan","lan","n_l"),("蓝","lan","nan","n_l"),("中","zhong","zong","z_zh"),("早","zao","zhao","z_zh"),("吃","chi","ci","c_ch"),("草","cao","chao","c_ch"),("山","shan","san","s_sh"),("四","si","shi","s_sh"),("新","xin","xing","in_ing"),("星","xing","xin","in_ing"),("风","feng","fen","en_eng"),("门","men","meng","en_eng"),("房","fang","fan","an_ang"),("三","san","sang","an_ang"),("湖","hu","fu","f_h"),("福","fu","hu","f_h"),("单","dan","dna","an"),("人","ren","rne","en"),("亲","qin","qni","in"),("先","xian","xain","ian")]
-func quizResult(_ answers:[String])->(Int,Fields){
-    var correct=0, rules=Fields()
-    for (q,s) in zip(quiz,answers) {
-        let v=s.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
-        if v==q.1 {correct+=1}
-        if v==q.2 {rules[(q.3.contains("_") ? "fuzzy/":"extra/")+q.3]="true"}
-    }
-    return (correct,rules)
 }
 
 func fieldsIn(_ files:Fields)->Fields {

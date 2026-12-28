@@ -6,7 +6,6 @@ let appModes=[("编程",["true","true","false","false","false","false"]),("聊�
 struct Studio:View {
     @ObservedObject var m:Model
     @State var page=0
-    @State var answers=Array(repeating:"",count:quiz.count)
     @State var entries=[Entry]()
     @State var incoming=[Entry]()
     @State var threshold=10
@@ -21,7 +20,7 @@ struct Studio:View {
     @State var confirm=false
     @State var clean=false
     @State var repair=false
-    let tabs=["安装引导","拼音测试","词库中心","输入法体检","应用场景","配置历史"]
+    let tabs=["安装引导","在线词库","本地词库","输入法体检","应用场景","配置历史"]
     func hint(_ s:String)->some View {Text(s).foregroundStyle(.secondary).font(.callout).fixedSize(horizontal:false,vertical:true).lineSpacing(3)}
     func group<V:View>(_ title:String,_ symbol:String,@ViewBuilder _ body:()->V)->some View{
         Card {VStack(alignment:.leading,spacing:10){
@@ -59,7 +58,7 @@ struct Studio:View {
                     }else{
                         switch page {
                         case 0:onboarding
-                        case 1:test
+                        case 1:MarketView(m:m)
                         case 2:words
                         case 3:health
                         case 4:profiles
@@ -69,7 +68,7 @@ struct Studio:View {
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,10).padding(.bottom,15)
             }.id(page)
         }.frame(maxWidth:.infinity,alignment:.leading)
-        .onAppear{if m.ready && squirrelPath.contains(where:fm.isExecutableFile) {page=3};update()}
+        .onAppear{if m.ready && squirrelPath.contains(where:fm.isExecutableFile) {page=1};update()}
         .onChange(of:page){_,p in if p==2 {loadEntries()};if p==5 {review(dates.first)}}
         .onChange(of:m.status){_,_ in update()}
         .onChange(of:m.store.original){_,_ in update()}
@@ -110,41 +109,11 @@ struct Studio:View {
             }
             step(2,"重新部署并验证","在菜单栏切到鼠须管，点输入法图标 → 重新部署。完成后按 F4 选择雾凇拼音，试打 nihao，再点右上角「重新检查」。"){
                 Button("查看体检结果"){page=3}
-                Button("开始拼音测试"){page=1}.disabled(!m.ready)
+                Button("浏览在线词库"){page=1}.disabled(!m.ready)
             }
             group("按需添加联想功能","sparkles"){
                 hint("先确保普通拼音能用。上屏后接词可在「扩展中心 → 下一词预测」开启，需鼠须管包含预测插件和面板自带的预测库。万象语法模型用于整句选词，如需使用，选与雾凇兼容的简体模型，解压后将 .gram 文件放在 ~/Library/Rime，按模型说明配置 grammar 并重新部署。在「雾凇拼音 → 语法模型」检查。")
                 link("万象模型发布页","https://github.com/amzxyz/RIME-LMDG/releases")
-            }
-        }
-    }
-    var test:some View{
-        let result=quizResult(answers)
-        let filled=answers.filter{!$0.isEmpty}.count
-        let names=sounds.filter{result.1[$0.key] != nil}.map{$0.name}+correctionGroups.filter{result.1["extra/"+$0.0] != nil}.map{$0.1}
-        return Group{
-            group("按平时习惯输入拼音   ·   \(filled) / 20","keyboard"){
-                hint("切到英文，填写每个字的无声调拼音。只分析下面的输入，不记录其他应用的按键。可只填一部分。")
-                LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4),spacing:10){
-                    ForEach(quiz.indices,id:\.self){i in
-                        HStack{
-                            Text(quiz[i].0).font(.title3)
-                            TextField("拼音",text:$answers[i]).textFieldStyle(.roundedBorder)
-                        }
-                    }
-                }
-            }
-            group("建议   ·   \(result.0) 项匹配标准拼音","lightbulb"){
-                Text(names.isEmpty ? "暂未发现对应的混淆或字母颠倒模式":names.joined(separator:"    ")).font(.headline)
-                hint("根据本次输入匹配 8 组模糊音与 4 种字母颠倒。偶尔打错也可能触发建议，未识别的拼写不自动处理。")
-                HStack{
-                    Button("将建议加入草稿"){m.draft.merge(result.1){_,v in v}}.disabled(result.1.allSatisfy{m.draft[$0.key]==$0.value})
-                    Button("重新测试"){answers=Array(repeating:"",count:quiz.count)}
-                }
-                ForEach(quiz.indices,id:\.self){i in
-                    let v=answers[i].lowercased().trimmingCharacters(in:.whitespaces)
-                    if !v.isEmpty && v != quiz[i].1 {hint(quiz[i].0+"    "+v+" → "+quiz[i].1+(v==quiz[i].2 ? "    已匹配规则":"    请核对拼写"))}
-                }
             }
         }
     }

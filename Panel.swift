@@ -80,7 +80,7 @@ func encodeColor(_ color:Color)->String {
             task.arguments = ["--reload"]
             let after = try store.read()
             let targets = configFiles.filter{before[$0] != after[$0] && $0 != phrases}.map { file in
-                let compiled = (file == iceDictionary || file == wordFile) ? "rime_ice.table.bin" : file == ice ? "rime_ice.schema.yaml" : file.replacingOccurrences(of:".custom",with:"")
+                let compiled = (file == iceDictionary || file == wordFile || networkFiles.contains(file)) ? "rime_ice.table.bin" : file == ice ? "rime_ice.schema.yaml" : file.replacingOccurrences(of:".custom",with:"")
                 return store.dir.appendingPathComponent("build/"+compiled)
             }
             try task.run()
@@ -102,7 +102,7 @@ func encodeColor(_ color:Color)->String {
                     let checks = restore ? store.edits : pending
                     let resetOK = restore || correctionGroups.allSatisfy{requested["extra/"+$0.0] == store.compiled["extra/"+$0.0]}
                     let extOK = (store.edits["xI/predict"]=="1") == (store.compiled["live/predict"]=="true") && needsFilter(store.edits) == (store.compiled["live/filter"]=="true")
-                    let match = extOK && resetOK && checks.filter{!extKey($0.key) && $0.key != wordKey}.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
+                    let match = extOK && resetOK && checks.filter{!extKey($0.key) && $0.key != wordKey && !$0.key.hasPrefix("#net/")}.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
                     if after[phrases] != before[phrases] && (targets.isEmpty || (match && verified)) {status="短语已保存，已请求重新部署";return}
                     status = match && verified ? (restore ? "已恢复所选设置" : "设置已应用，备份已保存") : "已保存，请在输入法菜单中重新部署后刷新"
                 }
@@ -295,7 +295,7 @@ struct Panel:View {
             HStack(spacing:12){
                 Image(nsImage:NSImage(named:"Palette") ?? NSApplication.shared.applicationIconImage).resizable().frame(width:52,height:52)
                 VStack(alignment:.leading,spacing:4){
-                    Text("鼠须管设置 5").font(.system(size:22,weight:.semibold))
+                    Text("鼠须管设置 5.1").font(.system(size:22,weight:.semibold))
                     Text(m.ready ? m.schemeName+"  ·  "+m.name(m.theme) : "从安装引导开始").foregroundStyle(.secondary)
                 }
                 Spacer()

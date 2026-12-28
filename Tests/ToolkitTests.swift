@@ -18,8 +18,17 @@ import Foundation
         let removed=try updateIndex(added,encodedWords([]))
         precondition(added.contains("  - palette_words") && removed==index)
         precondition((try? updateIndex("bad",raw))==nil)
-        let good=quizResult(quiz.map{$0.1}), bad=quizResult(quiz.map{$0.2})
-        precondition(good.0==20 && good.1.isEmpty && bad.1.count==12)
+        let item=market[0]
+        let pack=try convertPack(item,Data("算法\t50\n算法\t20\n#test\t2\n".utf8),"test")
+        precondition(pack.count==1 && pack.duplicates==1 && pack.skipped==1)
+        var installed=[iceDictionary:index]
+        try applyMarket([item.key:pack.raw],installed,&installed)
+        precondition(installed[iceDictionary]!.contains(item.name))
+        var removedPack=installed
+        try applyMarket([item.key:""],installed,&removedPack)
+        precondition(removedPack==[iceDictionary:index])
+        installed[item.file]! += "external"
+        precondition((try? applyMarket([item.key:""],installed,&removedPack))==nil)
         let binding="    - {accept: Tab, send: Right, when: composing}\n"
         precondition(keyConflicts(binding+binding).1==["Tab"])
         let first=[wordFile:raw,iceDictionary:added]
@@ -36,6 +45,6 @@ import Foundation
         precondition((try? store.write(past))==nil)
         store.original=try store.read()
         precondition((try? store.previous(start))==nil)
-        print("PASS · packs, CSV, index, quiz, key bindings, history, external changes")
+        print("PASS · packs, CSV, index, market, key bindings, history, external changes")
     }
 }

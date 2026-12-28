@@ -7,7 +7,7 @@ struct Issue: LocalizedError {
     var errorDescription:String? { message }
 }
 let appearanceFile = "squirrel.custom.yaml", inputFile = "default.custom.yaml"
-let configFiles = [appearanceFile,inputFile,ice,phrases,iceDictionary,wordFile]
+let configFiles = [appearanceFile,inputFile,ice,phrases,iceDictionary,wordFile]+networkFiles
 let pageKey = "menu/page_size", shiftKey = "ascii_composer/switch_key/Shift_"
 let schemeKey = "style/color_scheme", prefix = "preset_color_schemes/"
 let header = "# BEGIN SquirrelPalette v1", footer = "# END SquirrelPalette v1"
@@ -103,6 +103,7 @@ struct Store {
         current["live/predict"]=String(schema.contains("    - predictor\n") && schema.contains("    - predict_translator\n"))
         current["live/filter"]=String(schema.contains("lua_filter@*palette_tools"))
         active.merge(more){_,v in v}
+        for item in market {active[item.key]=files[item.file] ?? ""}
         active[wordKey]=files[wordFile] ?? ""
         active[phraseKey] = files[phrases] ?? ""
         original = files; compiled = current; edits = active
@@ -113,7 +114,7 @@ struct Store {
         try validate(values,compiled)
         var next = original
         for name in configFiles {
-            if name == wordFile {continue}
+            if name == wordFile || networkFiles.contains(name) {continue}
             if name == iceDictionary {
                 let changes=values.filter{$0.key.hasPrefix("table/") && compiled[$0.key] != $0.value}
                 if !changes.isEmpty {next[name]=try editTables(original[name] ?? "",changes,dir:dir)}
@@ -159,6 +160,7 @@ struct Store {
             next[iceDictionary]=try updateIndex(next[iceDictionary] ?? "",content)
             next[wordFile]=content
         }
+        try applyMarket(values,original,&next)
         return next
     }
     var last:URL? {
@@ -192,7 +194,7 @@ struct Store {
         guard let url = last else {throw Issue("还没有备份。")}
         let snap = try JSONDecoder().decode(Snapshot.self,from:Data(contentsOf:url))
         var before = snap.before, after = snap.after
-        for file in [phrases,iceDictionary,wordFile] where before[file] == nil && after[file] == nil {before[file]=original[file];after[file]=original[file]}
+        for file in extraFiles where before[file] == nil && after[file] == nil {before[file]=original[file];after[file]=original[file]}
         guard after == original else {throw Issue("文件与最近一次保存不一致，为保护外部修改，已取消恢复。")}
         try write(before)
     }
