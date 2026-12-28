@@ -7,7 +7,7 @@ struct Issue: LocalizedError {
     var errorDescription:String? { message }
 }
 let appearanceFile = "squirrel.custom.yaml", inputFile = "default.custom.yaml"
-let configFiles = [appearanceFile,inputFile,ice,phrases,iceDictionary]
+let configFiles = [appearanceFile,inputFile,ice,phrases,iceDictionary,wordFile]
 let pageKey = "menu/page_size", shiftKey = "ascii_composer/switch_key/Shift_"
 let schemeKey = "style/color_scheme", prefix = "preset_color_schemes/"
 let header = "# BEGIN SquirrelPalette v1", footer = "# END SquirrelPalette v1"
@@ -103,6 +103,7 @@ struct Store {
         current["live/predict"]=String(schema.contains("    - predictor\n") && schema.contains("    - predict_translator\n"))
         current["live/filter"]=String(schema.contains("lua_filter@*palette_tools"))
         active.merge(more){_,v in v}
+        active[wordKey]=files[wordFile] ?? ""
         active[phraseKey] = files[phrases] ?? ""
         original = files; compiled = current; edits = active
         guard let selected = active[schemeKey] ?? current[schemeKey], (themes.contains(selected) || indexByID[selected] != nil),
@@ -112,6 +113,7 @@ struct Store {
         try validate(values,compiled)
         var next = original
         for name in configFiles {
+            if name == wordFile {continue}
             if name == iceDictionary {
                 let changes=values.filter{$0.key.hasPrefix("table/") && compiled[$0.key] != $0.value}
                 if !changes.isEmpty {next[name]=try editTables(original[name] ?? "",changes,dir:dir)}
@@ -153,6 +155,10 @@ struct Store {
                 next[name] = try render(source,rest) + extensionBlock(part)
             }
         }
+        if let content=values[wordKey], content != edits[wordKey] {
+            next[iceDictionary]=try updateIndex(next[iceDictionary] ?? "",content)
+            next[wordFile]=content
+        }
         return next
     }
     var last:URL? {
@@ -162,7 +168,7 @@ struct Store {
         guard try read() == original else { throw Issue("配置已在别处修改，请点刷新后重试。") }
         guard original != next else {return}
         try fm.createDirectory(at:backups,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-        let include:(String)->Bool = {name in ![phrases,iceDictionary].contains(name) || original[name] != next[name]}
+        let include:(String)->Bool = {name in !extraFiles.contains(name) || original[name] != next[name]}
         let snap = Snapshot(before:original.filter{include($0.key)},after:next.filter{include($0.key)})
         let data = try JSONEncoder().encode(snap)
         let url = backups.appendingPathComponent("\(Int(Date().timeIntervalSince1970*1000))-\(UUID().uuidString).json")
@@ -186,7 +192,7 @@ struct Store {
         guard let url = last else {throw Issue("还没有备份。")}
         let snap = try JSONDecoder().decode(Snapshot.self,from:Data(contentsOf:url))
         var before = snap.before, after = snap.after
-        for file in [phrases,iceDictionary] where before[file] == nil && after[file] == nil {before[file]=original[file];after[file]=original[file]}
+        for file in [phrases,iceDictionary,wordFile] where before[file] == nil && after[file] == nil {before[file]=original[file];after[file]=original[file]}
         guard after == original else {throw Issue("文件与最近一次保存不一致，为保护外部修改，已取消恢复。")}
         try write(before)
     }

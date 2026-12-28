@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>io.github.HenterGC.SquirrelPalette4</string>
-<key>CFBundleDisplayName</key><string>鼠须管设置 4</string>
-<key>CFBundleName</key><string>鼠须管设置 4</string>
+<key>CFBundleIdentifier</key><string>io.github.HenterGC.SquirrelPalette5</string>
+<key>CFBundleDisplayName</key><string>鼠须管设置 5</string>
+<key>CFBundleName</key><string>鼠须管设置 5</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Palette</string>
 <key>CFBundleExecutable</key><string>Palette</string>
-<key>CFBundleVersion</key><string>40</string>
-<key>CFBundleShortVersionString</key><string>4.0</string>
+<key>CFBundleVersion</key><string>50</string>
+<key>CFBundleShortVersionString</key><string>5.0</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

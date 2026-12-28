@@ -31,19 +31,23 @@ func encodeColor(_ color:Color)->String {
     @Published var ready = false
     init(){refresh()}
     func refresh(){
+        error=nil
         do {
             try store.load()
             draft = store.edits
             badges = draft[prefix+theme+"/candidate_format"] != nil
             ready = true
             status = "已读取当前设置"
-        } catch { ready = false; self.error = error.localizedDescription; status = "读取失败，请重新部署后刷新" }
+        } catch { ready = false; let missing=["squirrel.yaml","default.yaml","rime_ice.schema.yaml"].filter{!fm.fileExists(atPath:store.dir.appendingPathComponent("build/"+$0).path)}
+            status = missing.isEmpty ? error.localizedDescription : "暂未找到完整的部署文件，请按下面的步骤安装或重新部署。"
+        }
     }
-    lazy var schemeName:String = {
+    var schemeName:String {
+        if !ready {return "安装与检查"}
         guard let url = try? String(contentsOf:store.dir.appendingPathComponent("build/rime_ice.schema.yaml"),encoding:.utf8), url.contains("schema_id: rime_ice") else {return "鼠须管"}
         return "雾凇拼音"
-    }()
-    var changed:Bool {draft != store.edits || (indexByID[theme] != nil && badges != (store.edits[prefix+theme+"/candidate_format"] != nil))}
+    }
+    var changed:Bool {ready && (draft != store.edits || (indexByID[theme] != nil && badges != (store.edits[prefix+theme+"/candidate_format"] != nil)))}
     func discard(){draft=store.edits;badges=draft[prefix+theme+"/candidate_format"] != nil}
     var theme:String {draft[schemeKey] ?? store.compiled[schemeKey] ?? ""}
     func name(_ key:String)->String {indexByID[key]?.title ?? themeNames[key] ?? store.compiled[prefix+key+"/name"]?.components(separatedBy:"／").first ?? key}
@@ -60,13 +64,13 @@ func encodeColor(_ color:Color)->String {
     func bind(_ k:String)->Binding<String>{Binding(get:{self.get(k)},set:{self.set(k,$0)})}
     func number(_ k:String)->Int{Int(get(k)) ?? 0}
     func color(_ index:Int)->Color {displayColor(theme,index)}
-    func save(restore:Bool){
+    func save(restore:Bool,historyURL:URL?=nil){
         do {
             let before = store.original
             let requested = materialize(theme,draft,inherited,badges)
             let pending = requested.filter{store.edits[$0.key] != $0.value}
             let start = Date()
-            if restore {try store.restore()} else {let files=try store.output(requested);try installAssets(requested,dir:store.dir);try store.write(files)}
+            if restore {guard let url=historyURL ?? store.last else{throw Issue("暂无历史记录。")};let past=try store.previous(url);try installAssets(fieldsIn(past),dir:store.dir);try store.write(past)} else {let files=try store.output(requested);try installAssets(requested,dir:store.dir);try store.write(files)}
             busy = true
             status = "正在通知鼠须管重新部署…"
             let task = Process()
@@ -76,7 +80,7 @@ func encodeColor(_ color:Color)->String {
             task.arguments = ["--reload"]
             let after = try store.read()
             let targets = configFiles.filter{before[$0] != after[$0] && $0 != phrases}.map { file in
-                let compiled = file == iceDictionary ? "rime_ice.table.bin" : file == ice ? "rime_ice.schema.yaml" : file.replacingOccurrences(of:".custom",with:"")
+                let compiled = (file == iceDictionary || file == wordFile) ? "rime_ice.table.bin" : file == ice ? "rime_ice.schema.yaml" : file.replacingOccurrences(of:".custom",with:"")
                 return store.dir.appendingPathComponent("build/"+compiled)
             }
             try task.run()
@@ -98,9 +102,9 @@ func encodeColor(_ color:Color)->String {
                     let checks = restore ? store.edits : pending
                     let resetOK = restore || correctionGroups.allSatisfy{requested["extra/"+$0.0] == store.compiled["extra/"+$0.0]}
                     let extOK = (store.edits["xI/predict"]=="1") == (store.compiled["live/predict"]=="true") && needsFilter(store.edits) == (store.compiled["live/filter"]=="true")
-                    let match = extOK && resetOK && checks.filter{!extKey($0.key)}.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
+                    let match = extOK && resetOK && checks.filter{!extKey($0.key) && $0.key != wordKey}.allSatisfy{$0.key == phraseKey || store.compiled[$0.key] == $0.value} && (restore || sounds.allSatisfy{requested[$0.key] == store.compiled[$0.key]})
                     if after[phrases] != before[phrases] && (targets.isEmpty || (match && verified)) {status="短语已保存，已请求重新部署";return}
-                    status = match && verified ? (restore ? "已恢复上次设置" : "设置已应用，备份已保存") : "已保存，请在输入法菜单中重新部署后刷新"
+                    status = match && verified ? (restore ? "已恢复所选设置" : "设置已应用，备份已保存") : "已保存，请在输入法菜单中重新部署后刷新"
                 }
             }
         } catch {
@@ -180,7 +184,7 @@ struct Demo:View {
 }
 struct Panel:View {
     @StateObject var m = Model()
-    @State var tab = 11
+    @State var tab = 12
     @State var restoring = false
     func title(_ s:String)->some View { Text(s).font(.headline).foregroundStyle(.secondary).padding(.leading,3).padding(.top,6)}
     func slider(_ label:String,_ key:String,_ range:ClosedRange<Double>)->some View {
@@ -291,8 +295,8 @@ struct Panel:View {
             HStack(spacing:12){
                 Image(nsImage:NSImage(named:"Palette") ?? NSApplication.shared.applicationIconImage).resizable().frame(width:52,height:52)
                 VStack(alignment:.leading,spacing:4){
-                    Text("鼠须管设置 4").font(.system(size:22,weight:.semibold))
-                    Text(m.schemeName+"  ·  "+m.name(m.theme)).foregroundStyle(.secondary)
+                    Text("鼠须管设置 5").font(.system(size:22,weight:.semibold))
+                    Text(m.ready ? m.schemeName+"  ·  "+m.name(m.theme) : "从安装引导开始").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {m.refresh()} label:{Label("刷新",systemImage:"arrow.clockwise")}.disabled(m.busy || m.changed)
@@ -306,7 +310,7 @@ struct Panel:View {
             Divider()
             HStack(alignment:.top,spacing:18){
                 VStack(alignment:.leading,spacing:5){
-                    ForEach([11,10,0,1,2,3,4,5,6,7,8,9],id:\.self){i in
+                    ForEach([12,11,10,0,1,2,3,4,5,6,7,8,9],id:\.self){i in
                         Button {tab=i} label:{
                             HStack(spacing:9){
                                 Image(systemName:categories[i].1).frame(width:20).foregroundStyle(i == tab ? Color.white:teal)
@@ -316,12 +320,12 @@ struct Panel:View {
                             .foregroundStyle(i==tab ? Color.white:Color.primary)
                             .background(i==tab ? teal:.clear,in:RoundedRectangle(cornerRadius:9))
                             .contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).disabled(!m.ready && i != 12)
                     }
                     Spacer(minLength:0)
                 }.frame(width:147)
                 Divider()
-                if tab==11 {ExtensionPane(m:m)} else if tab==10 {IcePane(m:m)} else if tab==8 {Gallery(m:m)} else {
+                if tab==12 || !m.ready {Studio(m:m)} else if tab==11 {ExtensionPane(m:m)} else if tab==10 {IcePane(m:m)} else if tab==8 {Gallery(m:m)} else {
                 VStack(alignment:.leading,spacing:10){
                     Text(categories[tab].0).font(.system(size:19,weight:.semibold))
                     ScrollView {
@@ -336,12 +340,12 @@ struct Panel:View {
                 }.frame(width:381)
                 if tab==0 {Guide(m:m)} else {Demo(m:m)}
                 }
-            }.padding(20).disabled(!m.ready || m.busy)
+            }.padding(20).disabled(m.busy).onChange(of:m.ready){_,ok in if !ok{tab=12}}
             Divider()
             HStack(spacing:12){
                 if m.busy {ProgressView().controlSize(.small)}
                 else {Image(systemName:m.changed ? "pencil.circle.fill" : "checkmark.circle.fill").foregroundStyle(m.changed ? .orange : teal)}
-                Text(m.busy ? m.status : (m.changed ? "修改尚未应用，应用前会自动备份" : m.status)).foregroundStyle(.secondary)
+                Text(m.busy ? m.status : (m.changed ? "修改尚未应用，应用前会自动备份" : (m.ready ? m.status:"请完成安装引导后重新检查"))).lineLimit(1).foregroundStyle(.secondary)
                 Spacer()
                 Button("放弃修改"){m.discard()}.disabled(!m.changed || m.busy)
                 Button("应用"){m.save(restore:false)}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!m.changed || !m.ready || m.busy)

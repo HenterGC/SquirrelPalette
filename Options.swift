@@ -30,6 +30,7 @@ func fileFor(_ key:String)->String {
     if key.hasPrefix("xD/"){return inputFile}
     if key.hasPrefix("layout/"){return inputFile}
     if key.hasPrefix("table/"){return iceDictionary}
+    if key == wordKey {return wordFile}
     if key == phraseKey {return phrases}
     if key.hasPrefix("key_binder/") || key == pageKey || key.hasPrefix("ascii_composer/") || key.hasPrefix("switcher/") {return inputFile}
     if iceRoots.contains(String(key.prefix(while:{$0 != "/"}))) {return ice}
